@@ -1,0 +1,30 @@
+name: Build IPA
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Распаковать архив
+        run: unzip -q -o SaveyApp.zip
+      - name: Установить XcodeGen
+        run: brew install xcodegen
+      - name: Создать проект
+        run: xcodegen generate
+      - name: Собрать без подписи
+        run: >
+          xcodebuild -project Savey.xcodeproj -scheme Savey
+          -configuration Release -sdk iphoneos
+          -destination 'generic/platform=iOS' -derivedDataPath build
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+      - name: Упаковать IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Savey.app Payload/
+          zip -qr Savey.ipa Payload
+      - name: Выложить в релиз
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create build-${{ github.run_number }} Savey.ipa --title "Сборка ${{ github.run_number }}"
